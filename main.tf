@@ -7,7 +7,7 @@ resource "netskope_npa_publisher" "Publisher" {
 
 
 resource "netskope_npa_publisher_token" "Publisher" {
-  publisher_id = netskope_npa_publisher.Publisher.publisher_id 
+  publisher_id = netskope_npa_publisher.Publisher.publisher_id
   lifecycle {
     replace_triggered_by = [
       null_resource.ami_change.id
@@ -50,17 +50,17 @@ resource "aws_instance" "NPAPublisher" {
   key_name                    = var.aws_key_name
   subnet_id                   = var.aws_subnet
   vpc_security_group_ids      = [var.aws_security_group]
-  user_data                   = "${var.use_ssm == true ? "" : netskope_npa_publisher_token.Publisher.token}" 
+  user_data                   = var.use_ssm == true ? "" : netskope_npa_publisher_token.Publisher.token
   monitoring                  = var.aws_monitoring
   ebs_optimized               = var.ebs_optimized
 
   tags = {
     "Name" = var.publisher_name
   }
-  
+
   metadata_options {
-    http_endpoint               = var.http_endpoint
-    http_tokens                 = var.http_tokens
+    http_endpoint = var.http_endpoint
+    http_tokens   = var.http_tokens
   }
 
 
@@ -98,15 +98,15 @@ resource "aws_ssm_document" "PublisherRegistration" {
 
 //Associate Publisher with SSM
 resource "aws_ssm_association" "register_publishers" {
-  count = var.use_ssm == true ? 1 : 0
-  name              = aws_ssm_document.PublisherRegistration[0].name
-  association_name  = "Register-${var.publisher_name}"
-  
+  count            = var.use_ssm == true ? 1 : 0
+  name             = aws_ssm_document.PublisherRegistration[0].name
+  association_name = "Register-${var.publisher_name}"
+
   targets {
     key    = "InstanceIds"
     values = [aws_instance.NPAPublisher.id]
   }
-  
+
   depends_on = [aws_ssm_document.PublisherRegistration]
 }
 
