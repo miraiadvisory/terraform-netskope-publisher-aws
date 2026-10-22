@@ -15,9 +15,16 @@ resource "netskope_npa_publisher_token" "Publisher" {
   }
 }
 
+// The AMI the instance runs: the pinned ami_id, or the latest Netskope AMI.
+// ami_change follows it, so a newer AMI only replaces the token of a publisher
+// whose instance is actually being replaced.
+locals {
+  ami = var.ami_id != "" ? var.ami_id : data.aws_ami.npa-publisher.id
+}
+
 resource "null_resource" "ami_change" {
   triggers = {
-    ami_id = data.aws_ami.npa-publisher.id
+    ami_id = local.ami
   }
 }
 
@@ -36,7 +43,7 @@ data "aws_ami" "npa-publisher" {
 
 // Create EC2 Instance for the Publisher
 resource "aws_instance" "NPAPublisher" {
-  ami = var.ami_id != "" ? var.ami_id : "${data.aws_ami.npa-publisher.id}"
+  ami                         = local.ami
   associate_public_ip_address = var.associate_public_ip_address
   iam_instance_profile        = var.iam_instance_profile
   instance_type               = var.aws_instance_type
