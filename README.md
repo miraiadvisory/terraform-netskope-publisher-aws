@@ -68,6 +68,35 @@ module "publisher-aws" {
 }
 ```
 
+#### What the SSM document does (Mirai fork)
+
+The document `SSM-Register-<publisher_name>` runs two steps on the new instance:
+
+1. **`patchKernel`** ([scripts/patch-kernel.sh](scripts/patch-kernel.sh)). The Netskope AMI boots an old
+   kernel, and the newer ones that unattended-upgrades installs only take effect after a reboot. This step
+   installs `linux-aws`. If a reboot is required it exits 194, so SSM reboots the instance and runs the
+   step again; on that second pass it purges the kernels that are not running.
+2. **`registerPublisher`** runs `npa_publisher_wizard` with the registration token. The publisher
+   registers once, already on the new kernel. It skips when `/home/ubuntu/resources/publisherid`
+   exists (the wizard writes it) and the instance has been up for more than 30 minutes.
+
+Why both steps leave running publishers alone: SSM can run the association again when this document
+changes (seen on 2026-11-11: an execution started 0.5 s after a new document version). A module
+upgrade changes the document of every publisher at once, and the association must not reboot or
+re-register live publishers.
+
+Guards in `patchKernel`:
+
+- It only acts on a fresh instance (up for less than 30 minutes). A publisher that is already serving
+  never reboots, even if the document runs on it again.
+- At most 2 reboots per instance.
+- It never fails: on an apt error it logs and exits 0, so registration still runs.
+
+The reboot adds a few minutes before the publisher first connects. Running publishers keep collecting
+kernels that wait for a reboot: this module does not reboot them.
+
+Tests: `bash tests/patch-kernel.test.sh` (the script, with stub commands) and `tofu test` (the step order).
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
