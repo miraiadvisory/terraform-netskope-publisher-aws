@@ -79,13 +79,30 @@ resource "aws_ssm_document" "PublisherRegistration" {
 
     parameters = {}
 
+    # patchKernel boots a fresh instance on the current linux-aws kernel before it
+    # registers (scripts/patch-kernel.sh): it may reboot it once (exit 194) and
+    # never touches a publisher that has been up for more than 30 minutes.
+    # A change to this document can make SSM run the association again on the
+    # live publishers, so both steps leave a running, registered one alone:
+    # registerPublisher skips when the wizard's publisherid exists and the
+    # instance has been up for more than 30 minutes.
     mainSteps = [
+      {
+        action = "aws:runShellScript"
+        name   = "patchKernel"
+
+        inputs = {
+          timeoutSeconds = 3600
+          runCommand     = [file("${path.module}/scripts/patch-kernel.sh")]
+        }
+      },
       {
         action = "aws:runShellScript"
         name   = "registerPublisher"
 
         inputs = {
           runCommand = [
+            "if [ -s /home/ubuntu/resources/publisherid ] && [ \"$(cut -d. -f1 /proc/uptime)\" -gt 1800 ]; then echo 'already registered and running: registration skipped'; exit 0; fi",
             "sudo /home/ubuntu/npa_publisher_wizard -token \"${netskope_npa_publisher_token.Publisher.token}\""
           ]
         }
