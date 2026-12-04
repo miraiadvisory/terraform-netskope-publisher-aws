@@ -19,9 +19,16 @@ EOF
 #!/bin/sh
 echo "${RUNNING:-6.8.0-1070-aws}"
 EOF
+  # Like dpkg-query -W: prints the installed packages matching any of the globs.
   cat >"$work/bin/dpkg-query" <<'EOF'
-#!/bin/sh
-printf '%s\n' ${INSTALLED:-}
+#!/bin/bash
+shift 2
+for p in ${INSTALLED:-}; do
+  for g in "$@"; do
+    # shellcheck disable=SC2053
+    if [[ $p == $g ]]; then echo "$p"; break; fi
+  done
+done
 EOF
   chmod +x "$work/bin/"*
   export PATH="$work/bin:/usr/bin:/bin"
@@ -55,13 +62,15 @@ run
 check "reboot cap reached: goes on with exit 0" '[ $code -eq 0 ] && echo "$out" | grep -q "going on without it"'
 
 setup
-export RUNNING=6.8.0-1070-aws INSTALLED="linux-image-6.5.0-1024-aws linux-image-6.8.0-1069-aws linux-image-6.8.0-1070-aws linux-modules-6.8.0-1069-aws linux-headers-6.8.0-1070-aws linux-aws-6.8-headers-6.8.0-1070 linux-aws-6.5-headers-6.5.0-1024"
+export RUNNING=6.8.0-1070-aws INSTALLED="linux-image-6.5.0-1024-aws linux-image-6.8.0-1069-aws linux-image-6.8.0-1070-aws linux-modules-6.8.0-1069-aws linux-headers-6.8.0-1070-aws linux-aws-6.8-headers-6.8.0-1070 linux-aws-6.5-headers-6.5.0-1024 linux-headers-3.0 linux-image-aws linux-headers-aws"
 run
 purge=$(grep '^-q -y -o DPkg::Lock::Timeout=900 purge' "$work/apt.log")
 check "after the reboot: purges old kernels" \
   '[ $code -eq 0 ] && echo "$purge" | grep -q "linux-image-6.5.0-1024-aws" && echo "$purge" | grep -q "linux-image-6.8.0-1069-aws" && echo "$purge" | grep -q "linux-aws-6.5-headers-6.5.0-1024"'
 check "after the reboot: keeps every package of the running kernel" \
   '! echo "$purge" | grep -q "1070"'
+check "after the reboot: leaves non-kernel and meta packages alone" \
+  '! echo "$purge" | grep -qE "linux-headers-3\.0|linux-image-aws|linux-headers-aws"'
 
 setup
 export APT_EXIT=100

@@ -52,13 +52,15 @@ if [ -f "$REBOOT_REQUIRED_FILE" ]; then
   exit 194
 fi
 
-# Nothing pending: remove every kernel package that is not the running one. The
+# Nothing pending: remove every versioned kernel package that is not the running
+# one. The patterns only match versioned packages (linux-image-6.8.0-1069-aws,
+# linux-aws-6.5-headers-6.5.0-1024), never others like linux-headers-3.0. The
 # version without the -aws suffix also matches linux-aws-6.8-headers-<version>.
 running=$(uname -r)
 version=${running%-aws}
 old=""
-for p in $(dpkg-query -W -f='${Package}\n' 'linux-image-[0-9]*' 'linux-modules-[0-9]*' \
-  'linux-headers-[0-9]*' 'linux-aws-*-headers-*' 2>/dev/null); do
+for p in $(dpkg-query -W -f='${Package}\n' 'linux-image-[0-9]*-aws' 'linux-modules-[0-9]*-aws' \
+  'linux-headers-[0-9]*-aws' 'linux-aws-[0-9]*-headers-[0-9]*' 2>/dev/null); do
   case $p in
     *"$version"*) ;;
     *) old="$old $p" ;;
