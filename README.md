@@ -92,7 +92,9 @@ Guards in `patchKernel`:
 - At most 2 reboots per instance.
 - It never fails: on an apt error it logs and exits 0, so registration still runs.
 
-The reboot adds a few minutes before the publisher first connects. Running publishers keep collecting
+The reboots delay the first connection: measured on 2026-12-04, about 14 minutes from launch to
+connected (two reboots, and the first boot waits for the apt lock that unattended-upgrades holds while
+it upgrades the system). The rotation's health check in `netskope-npa` waits up to 30 minutes. Running publishers keep collecting
 kernels that wait for a reboot: this module does not reboot them.
 
 Tests: `bash tests/patch-kernel.test.sh` (the script, with stub commands) and `tofu test` (the step order).
